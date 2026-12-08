@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from pathlib import Path
+
 from dotenv import load_dotenv
 
 # Remonte jusqu'à la racine du dépôt (src/dsr_lakehouse/core/settings.py -> racine)
@@ -16,7 +17,7 @@ def _require_env(key: str) -> str:
     """Récupère une variable d'environnement obligatoire ou lève une erreur explicite."""
     value = os.getenv(key)
     if not value:
-        raise EnvironmentError(
+        raise OSError(
             f"Variable d'environnement manquante : '{key}'. "
             f"Vérifie ton fichier .env (modèle : .env.example)."
         )

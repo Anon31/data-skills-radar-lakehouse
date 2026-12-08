@@ -1,55 +1,30 @@
-# ==============================================================================
-# Makefile — Point d'entrée unique du Lakehouse Data Skills Radar
-# ==============================================================================
-.PHONY: help install up down logs lint format test test-apis test-socle \
-        dbt-parse dbt-run-dev dbt-run-prod dbt-test dbt-docs
+.PHONY: help up down logs lint test dbt-debug dbt-build dbt-docs
 
-PYTHON ?= python
-DBT ?= dbt
+SHELL := /bin/bash
 
-help: ## Affiche les commandes disponibles
-	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
+help: ## Affiche l'aide des commandes disponibles
+	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
 
-install: ## Installe les dépendances et le package src/dsr_lakehouse en mode éditable
-	$(PYTHON) -m pip install -r requirements.txt
-	$(PYTHON) -m pip install -e . --no-deps
-
-up: ## Démarre le socle streaming Redpanda + Console en arrière-plan
+up: ## Démarre le socle streaming local (Redpanda + Console)
 	docker compose up -d
 
-down: ## Arrête les conteneurs Redpanda
+down: ## Arrête le socle streaming local
 	docker compose down
 
-logs: ## Suit les logs Redpanda
-	docker compose logs -f
+logs: ## Suit les logs de Redpanda en direct
+	docker compose logs -f dsr-redpanda
 
-lint: ## Vérifie le style et les imports Python avec Ruff
+lint: ## Vérifie la qualité du code Python (ruff)
 	ruff check src scripts tests
 
-format: ## Formate le code Python avec Ruff
-	ruff format src scripts tests
+test: ## Lance la suite de tests unitaires (pytest)
+	pytest -v
 
-test: ## Exécute la suite de tests pytest
-	pytest
+dbt-debug: ## Valide la connexion dbt-duckdb + httpfs (en chargeant .env)
+	set -a && source .env && set +a && cd dbt && dbt debug --profiles-dir .
 
-test-apis: ## Lance le diagnostic des APIs Open Data (France Travail, SIRENE, URSSAF)
-	$(PYTHON) scripts/test_apis.py
+dbt-build: ## Exécute tous les modèles et tests dbt (target dev -> dsr-staging-s3)
+	set -a && source .env && set +a && cd dbt && dbt build --profiles-dir . --target dev
 
-test-socle: ## Valide la configuration (.env), le logger et la connexion OVH S3
-	$(PYTHON) scripts/test_socle.py
-
-dbt-parse: ## Valide la syntaxe du projet dbt et des profils DuckDB
-	$(DBT) parse --project-dir dbt --profiles-dir dbt
-
-dbt-run-dev: ## Exécute les modèles Silver/Gold dbt vers dsr-staging-s3 (--target dev)
-	$(DBT) run --project-dir dbt --profiles-dir dbt --target dev
-
-dbt-run-prod: ## Exécute les modèles Silver/Gold dbt vers dsr-prod-s3 (--target prod)
-	$(DBT) run --project-dir dbt --profiles-dir dbt --target prod
-
-dbt-test: ## Exécute les tests Data Quality dbt (--target dev)
-	$(DBT) test --project-dir dbt --profiles-dir dbt --target dev
-
-dbt-docs: ## Génère et sert le lignage et la documentation dbt
-	$(DBT) docs generate --project-dir dbt --profiles-dir dbt
-	$(DBT) docs serve --project-dir dbt --profiles-dir dbt
+dbt-docs: ## Génère et sert la documentation interactive & DAG dbt
+	set -a && source .env && set +a && cd dbt && dbt docs generate --profiles-dir . && dbt docs serve --profiles-dir . --port 8085

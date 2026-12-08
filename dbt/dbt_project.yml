@@ -1,0 +1,35 @@
+# ==============================================================================
+# Configuration globale dbt — Data Skills Radar Lakehouse (dbt-duckdb)
+# ==============================================================================
+name: "dsr_lakehouse"
+version: "0.1.0"
+config-version: 2
+
+profile: "dsr_lakehouse"
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+  - "logs"
+
+models:
+  dsr_lakehouse:
+    # Couche Silver : nettoyage, typage, dédoublonnage et filtrage RGPD (Parquet sur OVH S3)
+    silver:
+      +materialized: external
+      +format: parquet
+      +location: >
+        s3://{{ env_var('S3_BUCKET_PROD', 'dsr-prod-s3') if target.name == 'prod' else env_var('S3_BUCKET_STAGING', 'dsr-staging-s3') }}/silver/{{ this.name }}.parquet
+    # Couche Gold : Schéma en Étoile (dim_*, fact_*) & Data Marts (mart_*) en Parquet sur OVH S3
+    gold:
+      +materialized: external
+      +format: parquet
+      +location: >
+        s3://{{ env_var('S3_BUCKET_PROD', 'dsr-prod-s3') if target.name == 'prod' else env_var('S3_BUCKET_STAGING', 'dsr-staging-s3') }}/gold/{{ this.name }}.parquet

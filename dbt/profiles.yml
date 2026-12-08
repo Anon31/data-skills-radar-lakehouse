@@ -1,0 +1,39 @@
+# ==============================================================================
+# Profils dbt-duckdb — Connexion OVH Object Storage S3 (Gravelines 1-AZ · SSE-OMK)
+# ==============================================================================
+# Cibles :
+#   - dev  : utilise dsr-staging-s3 (développement local & staging, zéro MinIO)
+#   - prod : utilise dsr-prod-s3 (production uniquement)
+# ==============================================================================
+dsr_lakehouse:
+  target: "{{ env_var('DBT_TARGET', 'dev') }}"
+  outputs:
+    dev:
+      type: duckdb
+      path: ":memory:"
+      threads: 4
+      extensions:
+        - httpfs
+        - parquet
+      settings:
+        s3_region: "{{ env_var('S3_REGION', 'gra') }}"
+        s3_endpoint: "{{ env_var('S3_ENDPOINT', 's3.gra.io.cloud.ovh.net') | replace('https://', '') | replace('http://', '') }}"
+        s3_access_key_id: "{{ env_var('AWS_ACCESS_KEY_ID', '') }}"
+        s3_secret_access_key: "{{ env_var('AWS_SECRET_ACCESS_KEY', '') }}"
+        s3_url_style: "path"
+        s3_use_ssl: true
+
+    prod:
+      type: duckdb
+      path: ":memory:"
+      threads: 4
+      extensions:
+        - httpfs
+        - parquet
+      settings:
+        s3_region: "{{ env_var('S3_REGION', 'gra') }}"
+        s3_endpoint: "{{ env_var('S3_ENDPOINT', 's3.gra.io.cloud.ovh.net') | replace('https://', '') | replace('http://', '') }}"
+        s3_access_key_id: "{{ env_var('AWS_ACCESS_KEY_ID', '') }}"
+        s3_secret_access_key: "{{ env_var('AWS_SECRET_ACCESS_KEY', '') }}"
+        s3_url_style: "path"
+        s3_use_ssl: true

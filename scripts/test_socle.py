@@ -18,7 +18,7 @@ from confluent_kafka import Consumer, Producer
 
 from dsr_lakehouse.core.logger import get_logger
 from dsr_lakehouse.core.s3_client import S3Client
-from dsr_lakehouse.core.settings import settings
+from dsr_lakehouse.core.settings import get_settings
 
 logger = get_logger("test_socle")
 
@@ -30,6 +30,7 @@ HEALTHCHECK_TOPIC = "dsr.healthcheck"
 
 
 def test_s3_write() -> str:
+    settings = get_settings()
     """Étape 1 : Écrit un objet JSON horodaté dans le bucket OVH S3 actif via boto3."""
     logger.info("1/3 — Test écriture boto3 sur OVH S3 (bucket=%s)...", settings.s3_bucket)
 
@@ -46,6 +47,7 @@ def test_s3_write() -> str:
 
 
 def test_duckdb_s3_read(s3_uri: str) -> None:
+    settings = get_settings()
     """Étape 2 : Lit ce même JSON directement depuis OVH S3 en SQL via DuckDB (httpfs)."""
     logger.info("2/3 — Test lecture SQL DuckDB (httpfs) <- %s...", s3_uri)
 
@@ -94,6 +96,7 @@ def test_duckdb_s3_read(s3_uri: str) -> None:
 
 
 def test_redpanda_roundtrip() -> None:
+    settings = get_settings()
     """Étape 3 : Publie un événement JSON dans Redpanda puis le relit immédiatement."""
     logger.info("3/3 — Test publication & lecture Redpanda (%s)...", settings.redpanda_brokers)
 

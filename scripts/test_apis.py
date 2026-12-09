@@ -15,7 +15,7 @@ import pyarrow.parquet as pq
 import requests
 
 from dsr_lakehouse.core.logger import get_logger
-from dsr_lakehouse.core.settings import PROJECT_ROOT, settings
+from dsr_lakehouse.core.settings import PROJECT_ROOT, get_settings
 
 logger = get_logger("test_apis")
 
@@ -27,6 +27,7 @@ HTTP_TIMEOUT_SECONDS = 15
 # 1. FRANCE TRAVAIL — API Offres d'emploi v2 (OAuth2 client_credentials)
 # ==============================================================================
 def test_france_travail() -> None:
+    settings = get_settings()
     """Valide l'authentification OAuth2 France Travail et inspecte 3 offres réelles."""
     logger.info("🔵 [1/3] Test France Travail (OAuth2 + 3 offres)...")
 
@@ -88,6 +89,7 @@ def test_france_travail() -> None:
 # 2. URSSAF OPEN DATA — Opendatasoft Explore API v2.1 (100 % public)
 # ==============================================================================
 def test_urssaf() -> None:
+    settings = get_settings()
     """Interroge les datasets NA38 (régional) et NA88 (national) pour inspecter leur schéma."""
     logger.info("🟠 [2/3] Test URSSAF Open Data (NA38 régional + NA88 national)...")
 
@@ -132,6 +134,7 @@ def test_urssaf() -> None:
 # 3. INSEE SIRENE V4 — Stock Parquet local (anti-OOM) + API distante
 # ==============================================================================
 def test_insee_sirene() -> None:
+    settings = get_settings()
     """Inspecte le Stock Parquet local sans saturer la RAM, puis teste l'API INSEE."""
     logger.info("🟢 [3/3] Test INSEE SIRENE (Stock Parquet local + API)...")
 
@@ -178,22 +181,18 @@ def test_insee_sirene() -> None:
         con.close()
         logger.info("   Échantillon DuckDB (3 établissements actifs) : %s", sample_rows)
 
-    # --- 3b. Test de connectivité API INSEE SIRENE (endpoint léger /informations) ---
-    # Enveloppé dans un try/except : même si le portail INSEE répond 401/403/503,
-    # le diagnostic continue proprement (notre Stock Parquet local reste 100 % exploitable).
-    try:
-        token_resp = requests.post(
-            settings.insee_auth_url,
-            auth=(settings.insee_client_id, settings.insee_client_secret),
-            data={"grant_type": "client_credentials"},
-            timeout=HTTP_TIMEOUT_SECONDS,
+# --- 3b. Test de connectivité API INSEE SIRENE (nouveau portail par clé API) ---
+    # L'INSEE a remplacé l'ancien OAuth2 par le header 'X-INSEE-Api-Key-Integration'.
+    if not settings.insee_api_key:
+        logger.info(
+            "   API INSEE SIRENE : clé INSEE_API_KEY non renseignée (mode Stock Parquet local 100 %% actif)."
         )
-        token_resp.raise_for_status()
-        access_token = token_resp.json()["access_token"]
+        return
 
+    try:
         info_resp = requests.get(
             f"{settings.insee_sirene_api_url}/informations",
-            headers={"Authorization": f"Bearer {access_token}"},
+            headers={"X-INSEE-Api-Key-Integration": settings.insee_api_key},
             timeout=HTTP_TIMEOUT_SECONDS,
         )
         info_resp.raise_for_status()
@@ -205,9 +204,10 @@ def test_insee_sirene() -> None:
         )
     except requests.RequestException as exc:
         logger.warning(
-            "   API INSEE SIRENE indisponible ou à migrer (le Stock Parquet local reste 100 %% exploitable) : %s",
+            "   API INSEE SIRENE indisponible (le Stock Parquet local reste 100 %% exploitable) : %s",
             exc,
         )
+
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "dsr-lakehouse"
 version = "0.1.0"
 description = "Data Lakehouse & Pipelines Analytiques — Data Skills Radar (Master ESN81 / BC05)"
-license = "MIT"
+license = "Apache-2.0"
 requires-python = ">=3.11"
 
 [tool.setuptools.packages.find]

@@ -38,6 +38,7 @@ dbt/logs/
 logs/
 *.duckdb
 *.duckdb.wal
+dbt/.user.yml
 
 # ==============================================================================
 # 5. NOTEBOOKS JUPYTER
@@ -50,5 +51,5 @@ logs/
 .idea/
 .vscode/
 .DS_Store
-Thumbs.db.user.yml
+Thumbs.db
 .user.yml

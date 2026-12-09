@@ -1,4 +1,4 @@
-.PHONY: help up down logs lint test dbt-debug dbt-build dbt-docs
+.PHONY: help up down logs lint test test-socle test-apis dbt-debug dbt-build dbt-build-prod dbt-docs
 
 SHELL := /bin/bash
 
@@ -28,3 +28,13 @@ dbt-build: ## Exécute tous les modèles et tests dbt (target dev -> dsr-staging
 
 dbt-docs: ## Génère et sert la documentation interactive & DAG dbt
 	set -a && source .env && set +a && cd dbt && dbt docs generate --profiles-dir . && dbt docs serve --profiles-dir . --port 8085
+
+test-socle: ## Exécute le Smoke Test complet (OVH S3 + DuckDB + Redpanda)
+	python scripts/test_socle.py
+
+test-apis: ## Diagnostique les 3 sources externes (France Travail, URSSAF, INSEE)
+	python scripts/test_apis.py
+
+dbt-build-prod: ## Exécute les modèles et tests dbt en Production (target prod -> dsr-prod-s3)
+	set -a && source .env && set +a && cd dbt && dbt build --profiles-dir . --target prod
+

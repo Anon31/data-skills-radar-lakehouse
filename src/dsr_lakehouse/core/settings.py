@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -39,10 +40,8 @@ class Settings:
     ft_scope: str
     ft_rate_limit_rps: float
 
-    # INSEE SIRENE
-    insee_client_id: str
-    insee_client_secret: str
-    insee_auth_url: str
+    # INSEE SIRENE (Stock Parquet local + API optionnelle v3.11)
+    insee_api_key: str | None
     insee_sirene_api_url: str
     insee_rate_limit_rpm: int
 
@@ -74,16 +73,19 @@ class Settings:
         return f"s3://{self.s3_bucket}/{path.lstrip('/')}"
 
 
-def load_settings() -> Settings:
-    """Instancie et valide la configuration complète depuis l'environnement."""
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Instancie, valide et met en cache la configuration (appel paresseux compatible pytest/CI)."""
     env = os.getenv("DSR_ENV", "dev")
+    is_prod = env.lower() in {"prod", "production"}
     s3_bucket = _require_env("S3_BUCKET")
     s3_bucket_prod = os.getenv("S3_BUCKET_PROD", "dsr-prod-s3")
 
-    # Garde-fou anti-accident : bloque l'écriture en prod depuis un mode dev local
-    if env.lower() == "dev" and s3_bucket == s3_bucket_prod:
+    # Garde-fou anti-accident : bloque l'écriture sur le bucket prod hors environnement 'prod'
+    # (protège donc à la fois DSR_ENV=dev et DSR_ENV=staging)
+    if not is_prod and s3_bucket == s3_bucket_prod:
         raise ValueError(
-            f"Sécurité : DSR_ENV='dev' ne peut pas cibler le bucket de production '{s3_bucket_prod}'."
+            f"Sécurité : DSR_ENV='{env}' ne peut pas cibler le bucket de production '{s3_bucket_prod}'."
         )
 
     return Settings(
@@ -94,10 +96,12 @@ def load_settings() -> Settings:
         ft_api_url=_require_env("FRANCETRAVAIL_API_URL"),
         ft_scope=_require_env("FRANCETRAVAIL_SCOPE"),
         ft_rate_limit_rps=float(os.getenv("FRANCETRAVAIL_RATE_LIMIT_RPS", "1.5")),
-        insee_client_id=_require_env("INSEE_CLIENT_ID"),
-        insee_client_secret=_require_env("INSEE_CLIENT_SECRET"),
-        insee_auth_url=_require_env("INSEE_AUTH_URL"),
-        insee_sirene_api_url=_require_env("INSEE_SIRENE_API_URL"),
+        # Clé API optionnelle du nouveau portail portail-api.insee.fr (header X-INSEE-Api-Key-Integration)
+        insee_api_key=os.getenv("INSEE_API_KEY"),
+        insee_sirene_api_url=os.getenv(
+            "INSEE_SIRENE_API_URL",
+            "https://api.insee.fr/api-sirene/3.11",
+        ),
         insee_rate_limit_rpm=int(os.getenv("INSEE_RATE_LIMIT_RPM", "30")),
         urssaf_api_base_url=_require_env("URSSAF_API_BASE_URL"),
         urssaf_dataset_regional_na38=_require_env("URSSAF_DATASET_REGIONAL_NA38"),
@@ -113,6 +117,3 @@ def load_settings() -> Settings:
         redpanda_brokers=os.getenv("REDPANDA_BROKERS", "localhost:19092"),
         redpanda_topic_offers=os.getenv("REDPANDA_TOPIC_OFFERS", "raw.job.offers"),
     )
-
-
-settings = load_settings()

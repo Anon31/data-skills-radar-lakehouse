@@ -14,7 +14,7 @@ from typing import Any
 import boto3
 
 from dsr_lakehouse.core.logger import get_logger
-from dsr_lakehouse.core.settings import settings
+from dsr_lakehouse.core.settings import get_settings
 
 # Crée un logger nommé "dsr_lakehouse.core.s3_client"
 logger = get_logger(__name__)
@@ -24,6 +24,7 @@ class S3Client:
     """Encapsule les opérations courantes sur notre bucket OVHcloud S3 actif."""
 
     def __init__(self, bucket: str | None = None) -> None:
+        settings = get_settings()
         # Si aucun bucket n'est imposé, on prend celui défini dans .env (dsr-staging-s3 en local)
         self.bucket = bucket or settings.s3_bucket
 

@@ -1,4 +1,4 @@
-.PHONY: help up down logs lint test test-socle test-apis dbt-debug dbt-build dbt-build-prod dbt-docs ingest-urssaf
+.PHONY: help up down logs lint test test-socle test-apis dbt-debug dbt-build dbt-build-prod dbt-docs ingest-urssaf ingest-ft
 
 SHELL := /bin/bash
 
@@ -40,3 +40,7 @@ dbt-build-prod: ## Exécute les modèles et tests dbt en Production (target prod
 
 ingest-urssaf: ## Ingère les séries URSSAF (NA38 + NA88, >= 2018) dans OVH S3 bronze/
 	python -m dsr_lakehouse.ingestion.urssaf --min-year 2018
+
+ingest-ft: ## Collecte 150 offres France Travail -> Redpanda -> OVH S3 bronze/
+	python -m dsr_lakehouse.streaming.producer --mots-cles data --max-offers 150
+	python -m dsr_lakehouse.streaming.consumer_bronze

@@ -66,6 +66,42 @@ class S3Client:
         logger.info("Upload JSON réussi -> %s (%d octets)", uri, len(body))
         return uri
 
+    def upload_jsonl(self, key: str, records: list[dict[str, Any]]) -> str:
+        """Sérialise une liste de dictionnaires au format JSON Lines (.jsonl) et l'envoie sur OVH S3.
+
+        Format JSONL (NDJSON) : 1 objet JSON compact par ligne, séparé par '\\n'.
+        C'est le format idéal pour la couche Bronze car DuckDB le lit en streaming et en parallèle.
+
+        Args:
+            key: Chemin cible dans le bucket (ex: "bronze/urssaf/regional_na38/date=2026-12-15/data.jsonl").
+            records: Liste des enregistrements Python (dictionnaires) à archiver.
+
+        Returns:
+            L'URI S3 complète de l'objet créé.
+        """
+        clean_key = key.lstrip("/")
+
+        # Chaque dictionnaire est converti sur une seule ligne (sans indentation) pour respecter JSONL
+        lines = [json.dumps(rec, ensure_ascii=False) for rec in records]
+        body = ("\n".join(lines) + "\n").encode("utf-8")
+
+        self._client.put_object(
+            Bucket=self.bucket,
+            Key=clean_key,
+            Body=body,
+            ContentType="application/x-ndjson; charset=utf-8",
+        )
+
+        uri = f"s3://{self.bucket}/{clean_key}"
+        size_mb = len(body) / (1024 * 1024)
+        logger.info(
+            "Upload JSONL réussi -> %s (%d lignes | %.2f Mo)",
+            uri,
+            len(records),
+            size_mb,
+        )
+        return uri
+
     def read_json(self, key: str) -> Any:
         """Télécharge un fichier JSON depuis le bucket S3 et le reconvertit en objet Python."""
         clean_key = key.lstrip("/")

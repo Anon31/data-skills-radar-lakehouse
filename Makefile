@@ -1,4 +1,4 @@
-.PHONY: help up down logs lint test test-socle test-apis dbt-debug dbt-build dbt-build-prod dbt-docs
+.PHONY: help up down logs lint test test-socle test-apis dbt-debug dbt-build dbt-build-prod dbt-docs ingest-urssaf
 
 SHELL := /bin/bash
 
@@ -38,3 +38,5 @@ test-apis: ## Diagnostique les 3 sources externes (France Travail, URSSAF, INSEE
 dbt-build-prod: ## Exécute les modèles et tests dbt en Production (target prod -> dsr-prod-s3)
 	set -a && source .env && set +a && cd dbt && dbt build --profiles-dir . --target prod
 
+ingest-urssaf: ## Ingère les séries URSSAF (NA38 + NA88, >= 2018) dans OVH S3 bronze/
+	python -m dsr_lakehouse.ingestion.urssaf --min-year 2018

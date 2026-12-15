@@ -1,4 +1,4 @@
-.PHONY: help up down logs lint test test-socle test-apis dbt-debug dbt-build dbt-build-prod dbt-docs ingest-urssaf ingest-ft
+.PHONY: help up down logs lint test test-socle test-apis dbt-debug dbt-build dbt-build-prod dbt-docs ingest-urssaf ingest-ft ingest-sirene
 
 SHELL := /bin/bash
 
@@ -44,3 +44,6 @@ ingest-urssaf: ## Ingère les séries URSSAF (NA38 + NA88, >= 2018) dans OVH S3 
 ingest-ft: ## Collecte 150 offres France Travail -> Redpanda -> OVH S3 bronze/
 	python -m dsr_lakehouse.streaming.producer --mots-cles data --max-offers 150
 	python -m dsr_lakehouse.streaming.consumer_bronze
+
+ingest-sirene: ## Filtre le stock Parquet SIRENE (actifs) -> OVH S3 bronze/sirene/
+	python -m dsr_lakehouse.ingestion.insee_sirene

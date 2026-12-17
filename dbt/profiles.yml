@@ -3,7 +3,7 @@ dsr_lakehouse:
   outputs:
     dev:
       type: duckdb
-      path: ':memory:'
+      path: 'dsr_lakehouse.duckdb'
       threads: 4
       external_root: "s3://{{ env_var('S3_BUCKET_STAGING', 'dsr-staging-s3') }}"
       extensions:
@@ -20,7 +20,7 @@ dsr_lakehouse:
 
     prod:
       type: duckdb
-      path: ':memory:'
+      path: 'dsr_lakehouse_prod.duckdb'
       threads: 4
       external_root: "s3://{{ env_var('S3_BUCKET_PROD', 'dsr-prod-s3') }}"
       extensions:

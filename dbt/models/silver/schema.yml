@@ -1,0 +1,65 @@
+version: 2
+
+models:
+  - name: stg_urssaf_regional
+    description: "Séries trimestrielles URSSAF agrégées aux régions actuelles (anciennes régions fusionnées)."
+    columns:
+      - name: urssaf_reg_id
+        description: "Clé unique Région x NA28i x Année x Trimestre."
+        data_tests:
+          - unique
+          - not_null
+      - name: code_region
+        data_tests:
+          - not_null
+      - name: code_na28i
+        data_tests:
+          - not_null
+      - name: trimestre
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
+
+  - name: stg_urssaf_national
+    description: "Séries trimestrielles URSSAF France entière par division NA88."
+    columns:
+      - name: urssaf_nat_id
+        data_tests:
+          - unique
+          - not_null
+      - name: code_na88i
+        data_tests:
+          - not_null
+
+  - name: stg_ft_offres
+    description: "Offres France Travail nettoyées, dédoublonnées et conformes RGPD (objet contact exclu)."
+    columns:
+      - name: offre_id
+        data_tests:
+          - unique
+          - not_null
+      - name: code_rome
+        data_tests:
+          - not_null
+      - name: grand_domaine
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N']
+
+  - name: errors_dlq
+    description: "Quarantaine (Dead-Letter Queue) des offres brutes malformées."
+
+  - name: stg_sirene_etablissements
+    description: "Agrégat démographique des établissements actifs SIRENE par Département x Division NAF."
+    columns:
+      - name: sirene_dep_naf_id
+        data_tests:
+          - unique
+          - not_null
+      - name: nb_etablissements_actifs
+        data_tests:
+          - not_null

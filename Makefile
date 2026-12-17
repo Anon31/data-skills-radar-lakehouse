@@ -1,4 +1,4 @@
-.PHONY: help up down logs lint test test-socle test-apis dbt-debug dbt-build dbt-build-prod dbt-docs ingest-urssaf ingest-ft ingest-sirene
+.PHONY: help up down logs lint test test-socle test-apis dbt-debug dbt-build dbt-build-prod dbt-docs ingest-urssaf ingest-ft ingest-sirene ingest-ilo analytics-nlp analytics-stats analytics-all
 
 SHELL := /bin/bash
 
@@ -47,3 +47,14 @@ ingest-ft: ## Collecte 150 offres France Travail -> Redpanda -> OVH S3 bronze/
 
 ingest-sirene: ## Filtre le stock Parquet SIRENE (actifs) -> OVH S3 bronze/sirene/
 	python -m dsr_lakehouse.ingestion.insee_sirene
+
+ingest-ilo: ## Ingère l'indice officiel OIT / ILO 2025 (ISCO-08) -> OVH S3
+	python -m dsr_lakehouse.ingestion.ilo_ai_exposure
+
+analytics-nlp: ## Exécute le pipeline NLP (SDSS & mart_top_competences) -> OVH S3
+	python -m dsr_lakehouse.analytics.nlp_skills
+
+analytics-stats: ## Exécute le protocole SciPy, 4 Quadrants & scores régionaux pondérés
+	python -m dsr_lakehouse.analytics.stats_protocol
+
+analytics-all: ingest-ilo analytics-nlp analytics-stats ## Enchaîne toute la chaîne Data Science

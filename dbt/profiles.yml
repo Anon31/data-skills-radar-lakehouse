@@ -1,0 +1,36 @@
+dsr_lakehouse:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: 'dsr_lakehouse.duckdb'
+      threads: 4
+      external_root: "s3://{{ env_var('S3_BUCKET_STAGING', 'dsr-staging-s3') }}"
+      extensions:
+        - httpfs
+        - parquet
+      secrets:
+        - type: s3
+          key_id: "{{ env_var('AWS_ACCESS_KEY_ID') }}"
+          secret: "{{ env_var('AWS_SECRET_ACCESS_KEY') }}"
+          region: "{{ env_var('S3_REGION', 'gra') }}"
+          endpoint: "{{ env_var('S3_ENDPOINT_HOST', 's3.gra.io.cloud.ovh.net') }}"
+          url_style: path
+          use_ssl: true
+
+    prod:
+      type: duckdb
+      path: 'dsr_lakehouse_prod.duckdb'
+      threads: 4
+      external_root: "s3://{{ env_var('S3_BUCKET_PROD', 'dsr-prod-s3') }}"
+      extensions:
+        - httpfs
+        - parquet
+      secrets:
+        - type: s3
+          key_id: "{{ env_var('AWS_ACCESS_KEY_ID') }}"
+          secret: "{{ env_var('AWS_SECRET_ACCESS_KEY') }}"
+          region: "{{ env_var('S3_REGION', 'gra') }}"
+          endpoint: "{{ env_var('S3_ENDPOINT_HOST', 's3.gra.io.cloud.ovh.net') }}"
+          url_style: path
+          use_ssl: true

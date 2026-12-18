@@ -1,0 +1,83 @@
+code_naf_division,libelle_division_naf,code_na28i,code_section_naf
+05,Extraction de houille et de lignite,BZ,B
+06,Extraction d'hydrocarbures,BZ,B
+07,Extraction de minerais métalliques,BZ,B
+08,Autres industries extractives,BZ,B
+09,Services de soutien aux industries extractives,BZ,B
+10,Industries alimentaires,CA,C
+11,Fabrication de boissons,CA,C
+12,Fabrication de produits à base de tabac,CA,C
+13,Fabrication de textiles,CB,C
+14,Industrie de l'habillement,CB,C
+15,Industrie du cuir et de la chaussure,CB,C
+16,Travail du bois et fabrication d'articles en bois,CC,C
+17,Industrie du papier et du carton,CC,C
+18,Imprimerie et reproduction d'enregistrements,CC,C
+19,Cokéfaction et raffinage,CD-CE-CF,C
+20,Industrie chimique,CD-CE-CF,C
+21,Industrie pharmaceutique,CD-CE-CF,C
+22,Fabrication de produits en caoutchouc et en plastique,CG,C
+23,Fabrication d'autres produits minéraux non métalliques,CG,C
+24,Métallurgie,CH,C
+25,Fabrication de produits métalliques hors machines,CH,C
+26,Fabrication de produits informatiques électroniques et optiques,CI-CJ,C
+27,Fabrication d'équipements électriques,CI-CJ,C
+28,Fabrication de machines et équipements n.c.a.,CK-CL,C
+29,Industrie automobile,CK-CL,C
+30,Fabrication d'autres matériels de transport,CK-CL,C
+31,Fabrication de meubles,CM,C
+32,Autres industries manufacturières,CM,C
+33,Réparation et installation de machines et d'équipements,CM,C
+35,Production et distribution d'électricité de gaz et d'air conditionné,DZ-EZ,D
+36,Captage traitement et distribution d'eau,DZ-EZ,E
+37,Collecte et traitement des eaux usées,DZ-EZ,E
+38,Collecte traitement et élimination des déchets,DZ-EZ,E
+39,Dépollution et autres services de gestion des déchets,DZ-EZ,E
+41,Construction de bâtiments,FZ,F
+42,Génie civil,FZ,F
+43,Travaux de construction spécialisés,FZ,F
+45,Commerce et réparation d'automobiles et de motocycles,GZ,G
+46,Commerce de gros hors automobiles et motocycles,GZ,G
+47,Commerce de détail hors automobiles et motocycles,GZ,G
+49,Transports terrestres et transport par conduites,HZ,H
+50,Transports par eau,HZ,H
+51,Transports aériens,HZ,H
+52,Entreposage et services auxiliaires des transports,HZ,H
+53,Activités de poste et de courrier,HZ,H
+55,Hébergement,IZ,I
+56,Restauration,IZ,I
+58,Édition,JA-JB-JC,J
+59,Production de films vidéo télévision et musique,JA-JB-JC,J
+60,Programmation et diffusion,JA-JB-JC,J
+61,Télécommunications,JA-JB-JC,J
+62,Programmation conseil et autres activités informatiques,JA-JB-JC,J
+63,Services d'information,JA-JB-JC,J
+64,Activités des services financiers hors assurance,KZ,K
+65,Assurance,KZ,K
+66,Activités auxiliaires de services financiers et d'assurance,KZ,K
+68,Activités immobilières,LZ,L
+69,Activités juridiques et comptables,MA,M
+70,Activités des sièges sociaux et conseil de gestion,MA,M
+71,Activités d'architecture et d'ingénierie,MA,M
+72,Recherche-développement scientifique,MB-MC,M
+73,Publicité et études de marché,MB-MC,M
+74,Autres activités spécialisées scientifiques et techniques,MB-MC,M
+75,Activités vétérinaires,MB-MC,M
+77,Activités de location et location-bail,NZb,N
+78,Activités liées à l'emploi (intérimaires),NZa,N
+79,Activités des agences de voyage et voyagistes,NZb,N
+80,Enquêtes et sécurité,NZb,N
+81,Services relatifs aux bâtiments et aménagement paysager,NZb,N
+82,Activités administratives et autres activités de soutien aux entreprises,NZb,N
+84,Administration publique et défense,OZ,O
+85,Enseignement,PZ,P
+86,Activités pour la santé humaine,QA,Q
+87,Hébergement médico-social et social,QB,Q
+88,Action sociale sans hébergement,QB,Q
+90,Activités créatives artistiques et de spectacle,RZ,R
+91,Bibliothèques archives musées et autres activités culturelles,RZ,R
+92,Organisation de jeux de hasard et d'argent,RZ,R
+93,Activités sportives récréatives et de loisirs,RZ,R
+94,Activités des organisations associatives,SZ,S
+95,Réparation d'ordinateurs et de biens personnels et domestiques,SZ,S
+96,Autres services personnels,SZ,S

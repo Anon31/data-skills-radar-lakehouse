@@ -1,0 +1,83 @@
+version: 2
+
+models:
+  - name: dim_territoire
+    description: "Dimension géographique officielle COG INSEE (101 départements -> 18 régions)."
+    columns:
+      - name: code_departement
+        data_tests:
+          - unique
+          - not_null
+      - name: code_region
+        data_tests:
+          - not_null
+
+  - name: dim_secteur_naf
+    description: "Dimension sectorielle officielle reliant les 82 divisions NAF Rev. 2 aux 28 codes NA28i URSSAF."
+    columns:
+      - name: code_naf_division
+        data_tests:
+          - unique
+          - not_null
+      - name: code_na28i
+        data_tests:
+          - not_null
+
+  - name: fact_urssaf_regional
+    description: "Table de faits trimestrielle URSSAF (effectifs CVS, SMPT et glissements annuels YoY)."
+    columns:
+      - name: urssaf_reg_id
+        data_tests:
+          - unique
+          - not_null
+      - name: code_region
+        data_tests:
+          - not_null
+
+  - name: fact_offres_emploi
+    description: "Table de faits des offres France Travail conformes RGPD reliées aux dimensions conformes."
+    columns:
+      - name: offre_id
+        data_tests:
+          - unique
+          - not_null
+      - name: code_rome
+        data_tests:
+          - not_null
+
+  - name: regional_employment
+    description: "Data Mart Carte de France SVG (exactement 13 régions métropolitaines)."
+    columns:
+      - name: code_region
+        data_tests:
+          - unique
+          - not_null
+      - name: effectifs_salaries_cvs
+        data_tests:
+          - not_null
+
+  - name: naf_ai_matrix
+    description: "Data Mart croisé Région x Secteur NA28i (base du protocole NLP/OCDE/SciPy)."
+    columns:
+      - name: region_na28i_id
+        data_tests:
+          - unique
+          - not_null
+      - name: code_region
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('regional_employment')
+                field: code_region
+
+  - name: mart_dashboard_kpis
+    description: "Data Mart synthèse globale (1 seule ligne) pour les compteurs dynamiques de la page d'accueil."
+    columns:
+      - name: kpi_id
+        data_tests:
+          - unique
+          - not_null
+      - name: offres_streamees_total
+        data_tests:
+          - not_null

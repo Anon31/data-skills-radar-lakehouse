@@ -1,0 +1,52 @@
+name: CI DataOps — Lakehouse
+
+on:
+  push:
+    branches:
+      - develop
+      - master
+      - "feat/**"
+      - "fix/**"
+  pull_request:
+    branches:
+      - develop
+      - master
+
+jobs:
+  lint-test-dbt:
+    name: Ruff, Pytest & dbt Parse
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies and editable package
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install -e . --no-deps
+
+      - name: Lint Python with Ruff
+        run: ruff check src scripts tests
+
+      - name: Run Pytest suite
+        run: |
+          pytest || test $? -eq 5
+
+      - name: Validate dbt project & profiles syntax
+        env:
+          DBT_TARGET: dev
+          S3_ENDPOINT: https://s3.gra.io.cloud.ovh.net
+          S3_REGION: gra
+          S3_BUCKET_STAGING: dsr-staging-s3
+          S3_BUCKET_PROD: dsr-prod-s3
+          AWS_ACCESS_KEY_ID: ci-placeholder
+          AWS_SECRET_ACCESS_KEY: ci-placeholder
+        run: dbt parse --project-dir dbt --profiles-dir dbt

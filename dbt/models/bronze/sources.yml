@@ -1,0 +1,45 @@
+version: 2
+
+sources:
+  - name: bronze
+    description: "Couche Bronze immuable sur OVHcloud S3 (données brutes horodatées du Chapitre 5)."
+    tables:
+      - name: urssaf_regional_na38
+        description: "Séries trimestrielles URSSAF par région x secteur NA28i (JSONL, >= 2018)."
+        meta:
+          external_location: >-
+            read_json_auto(
+              's3://{{ env_var("S3_BUCKET_PROD", "dsr-prod-s3") if target.name == "prod" else env_var("S3_BUCKET_STAGING", "dsr-staging-s3") }}/bronze/urssaf/regional_na38/date=*/*.jsonl',
+              union_by_name=true,
+              hive_partitioning=true
+            )
+
+      - name: urssaf_national_na88
+        description: "Séries trimestrielles URSSAF France entière x secteur NA88 (JSONL, >= 2018)."
+        meta:
+          external_location: >-
+            read_json_auto(
+              's3://{{ env_var("S3_BUCKET_PROD", "dsr-prod-s3") if target.name == "prod" else env_var("S3_BUCKET_STAGING", "dsr-staging-s3") }}/bronze/urssaf/national_na88/date=*/*.jsonl',
+              union_by_name=true,
+              hive_partitioning=true
+            )
+
+      - name: france_travail_offres
+        description: "Offres d'emploi France Travail streamées via Redpanda (JSONL multi-secteurs)."
+        meta:
+          external_location: >-
+            read_json_auto(
+              's3://{{ env_var("S3_BUCKET_PROD", "dsr-prod-s3") if target.name == "prod" else env_var("S3_BUCKET_STAGING", "dsr-staging-s3") }}/bronze/france_travail/date=*/*.jsonl',
+              union_by_name=true,
+              hive_partitioning=true
+            )
+
+      - name: sirene_etablissements
+        description: "Établissements actifs INSEE SIRENE filtrés et compressés en Parquet ZSTD."
+        meta:
+          external_location: >-
+            read_parquet(
+              's3://{{ env_var("S3_BUCKET_PROD", "dsr-prod-s3") if target.name == "prod" else env_var("S3_BUCKET_STAGING", "dsr-staging-s3") }}/bronze/sirene/date=*/*.parquet',
+              union_by_name=true,
+              hive_partitioning=true
+            )

@@ -1,0 +1,49 @@
+name: 'dsr_lakehouse'
+version: '1.0.0'
+config-version: 2
+
+profile: 'dsr_lakehouse'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+# Forçage strict des types sur les référentiels CSV officiels (protège les codes '01', '05', '2A', '2B')
+seeds:
+  dsr_lakehouse:
+    ref_departements_regions:
+      +column_types:
+        code_departement: varchar
+        nom_departement: varchar
+        code_region: varchar
+        nom_region: varchar
+        est_metropole: boolean
+    ref_rome_grands_domaines:
+      +column_types:
+        grand_domaine: varchar
+        libelle_grand_domaine: varchar
+    ref_naf_na28i:
+      +column_types:
+        code_naf_division: varchar
+        libelle_division_naf: varchar
+        code_na28i: varchar
+        code_section_naf: varchar
+
+# Politique Medallion : chaque modèle Silver et Gold est écrit directement en Parquet sur OVH S3
+models:
+  dsr_lakehouse:
+    silver:
+      +materialized: external
+      +format: parquet
+      +location: "{{ '{{ adapter.external_root() }}/silver/{{ this.identifier }}.parquet' }}"
+    gold:
+      +materialized: external
+      +format: parquet
+      +location: "{{ '{{ adapter.external_root() }}/gold/{{ this.identifier }}.parquet' }}"

@@ -10,9 +10,9 @@ from dsr_lakehouse.core.settings import get_settings
 def create_s3_duckdb_connection() -> duckdb.DuckDBPyConnection:
     """Ouvre une connexion DuckDB `:memory:` configurée avec `httpfs` et le secret OVH S3."""
     settings = get_settings()
-    con = duckdb.connect(":memory:")
-    con.execute("INSTALL httpfs; LOAD httpfs;")
-    con.execute(
+    connexion_duckdb = duckdb.connect(":memory:")
+    connexion_duckdb.execute("INSTALL httpfs; LOAD httpfs;")
+    connexion_duckdb.execute(
         """
         CREATE SECRET ovh_s3 (
             TYPE S3,
@@ -31,19 +31,19 @@ def create_s3_duckdb_connection() -> duckdb.DuckDBPyConnection:
             "endpoint": settings.s3_endpoint_host,
         },
     )
-    return con
+    return connexion_duckdb
 
 
 def write_dataframe_to_s3_parquet(
-    con: duckdb.DuckDBPyConnection,
+    connexion_duckdb: duckdb.DuckDBPyConnection,
     df: object,
     s3_uri: str,
 ) -> None:
     """Écrit un DataFrame Pandas directement en Parquet ZSTD sur OVH S3."""
-    con.register("_tmp_export_df", df)
+    connexion_duckdb.register("_tmp_export_df", df)
     try:
-        con.execute(
+        connexion_duckdb.execute(
             f"COPY _tmp_export_df TO '{s3_uri}' (FORMAT PARQUET, COMPRESSION ZSTD);"
         )
     finally:
-        con.unregister("_tmp_export_df")
+        connexion_duckdb.unregister("_tmp_export_df")

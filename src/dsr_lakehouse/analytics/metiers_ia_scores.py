@@ -94,8 +94,8 @@ RE_QUALIF_MANAGER = re.compile(
 # Zéro utilisation des données URSSAF (aucun Data Leakage)
 # ==============================================================================
 COGNITIVE_INFO_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
-    re.compile(p)
-    for p in (
+    re.compile(motif_regex)
+    for motif_regex in (
         # Bureautique, données & reporting
         r"\bexcel\b",
         r"pack office",
@@ -167,8 +167,8 @@ COGNITIVE_INFO_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
 )
 
 PHYSICAL_FIELD_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
-    re.compile(p)
-    for p in (
+    re.compile(motif_regex)
+    for motif_regex in (
         # BTP, artisanat & maintenance technique
         r"\bchantier\b",
         r"\bmacon\w*",
@@ -256,35 +256,35 @@ PHYSICAL_FIELD_PATTERNS: tuple[re.Pattern[str], ...] = tuple(
 )
 
 
-def _download_with_cache(url: str, dest: Path, force_refresh: bool = False) -> Path:
+def _download_with_cache(url: str, chemin_destination: Path, force_refresh: bool = False) -> Path:
     """Télécharge un fichier officiel avec mise en cache locale et contrôle anti-HTML pour les .xlsx."""
-    if dest.exists() and not force_refresh:
-        logger.info("Cache local utilisé : %s", dest.name)
-        return dest
+    if chemin_destination.exists() and not force_refresh:
+        logger.info("Cache local utilisé : %s", chemin_destination.name)
+        return chemin_destination
 
-    dest.parent.mkdir(parents=True, exist_ok=True)
+    chemin_destination.parent.mkdir(parents=True, exist_ok=True)
     logger.info("Téléchargement officiel <- %s ...", url)
-    resp = requests.get(url, headers=HTTP_HEADERS, timeout=30)
-    resp.raise_for_status()
+    reponse_http = requests.get(url, headers=HTTP_HEADERS, timeout=30)
+    reponse_http.raise_for_status()
 
     # Garde-fou anti-pare-feu WAF (page HTML renvoyée en HTTP 200 au lieu d'un classeur .xlsx)
-    if dest.suffix.lower() == ".xlsx" and not resp.content.startswith(b"PK\x03\x04"):
+    if chemin_destination.suffix.lower() == ".xlsx" and not reponse_http.content.startswith(b"PK\x03\x04"):
         raise RuntimeError(
             f"Le serveur distant ({url}) a renvoyé un contenu non-Excel (ex: page HTML anti-bot) "
-            f"au lieu d'un fichier .xlsx. Télécharge-le manuellement dans ton navigateur et place-le dans : {dest}"
+            f"au lieu d'un fichier .xlsx. Télécharge-le manuellement dans ton navigateur et place-le dans : {chemin_destination}"
         )
 
-    dest.write_bytes(resp.content)
-    logger.info("Fichier sauvegardé : %s (%.1f Ko).", dest.name, len(resp.content) / 1024)
-    return dest
+    chemin_destination.write_bytes(reponse_http.content)
+    logger.info("Fichier sauvegardé : %s (%.1f Ko).", chemin_destination.name, len(reponse_http.content) / 1024)
+    return chemin_destination
 
 
 def _download_insee_pcs_isco_csv(force_refresh: bool = False) -> Path:
     """Découvre et télécharge la matrice probabiliste officielle CSV sur `insee.fr/fr/information/8292892`."""
-    dest = CROSSWALK_DIR / "insee_matrice_pcs2020_isco08.csv"
-    if dest.exists() and not force_refresh:
-        logger.info("Cache local utilisé : %s", dest.name)
-        return dest
+    chemin_destination = CROSSWALK_DIR / "insee_matrice_pcs2020_isco08.csv"
+    if chemin_destination.exists() and not force_refresh:
+        logger.info("Cache local utilisé : %s", chemin_destination.name)
+        return chemin_destination
 
     logger.info("Découverte du lien CSV officiel INSEE (%s)...", INSEE_PCS_ISCO_PAGE_URL)
     page = requests.get(INSEE_PCS_ISCO_PAGE_URL, headers=HTTP_HEADERS, timeout=30)
@@ -298,11 +298,11 @@ def _download_insee_pcs_isco_csv(force_refresh: bool = False) -> Path:
     if not csv_links:
         raise RuntimeError(
             f"Lien CSV introuvable sur {INSEE_PCS_ISCO_PAGE_URL}. "
-            f"Télécharge manuellement la matrice CSV et dépose-la dans : {dest}"
+            f"Télécharge manuellement la matrice CSV et dépose-la dans : {chemin_destination}"
         )
 
     csv_url = urljoin("https://www.insee.fr", csv_links[0])
-    return _download_with_cache(csv_url, dest, force_refresh=True)
+    return _download_with_cache(csv_url, chemin_destination, force_refresh=True)
 
 
 def _extract_code_pairs_from_excel(
@@ -324,12 +324,12 @@ def _extract_code_pairs_from_excel(
         right_scores: list[tuple[int, int]] = []
         for idx in range(df.shape[1]):
             cleaned = df.iloc[:, idx].fillna("").astype(str).str.strip().str.upper()
-            n_left = int(cleaned.str.match(pattern_left).sum())
-            n_right = int(cleaned.str.match(pattern_right).sum())
-            if n_left >= 20:
-                left_scores.append((n_left, idx))
-            if n_right >= 20:
-                right_scores.append((n_right, idx))
+            nb_matchs_gauche = int(cleaned.str.match(pattern_left).sum())
+            nb_matchs_droite = int(cleaned.str.match(pattern_right).sum())
+            if nb_matchs_gauche >= 20:
+                left_scores.append((nb_matchs_gauche, idx))
+            if nb_matchs_droite >= 20:
+                right_scores.append((nb_matchs_droite, idx))
 
         if not left_scores or not right_scores:
             continue
@@ -339,11 +339,11 @@ def _extract_code_pairs_from_excel(
         if idx_left == idx_right:
             continue
 
-        s_left = df.iloc[:, idx_left].fillna("").astype(str).str.strip().str.upper()
-        s_right = df.iloc[:, idx_right].fillna("").astype(str).str.strip().str.upper()
-        mask = s_left.str.match(pattern_left) & s_right.str.match(pattern_right)
+        colonne_gauche = df.iloc[:, idx_left].fillna("").astype(str).str.strip().str.upper()
+        colonne_droite = df.iloc[:, idx_right].fillna("").astype(str).str.strip().str.upper()
+        mask = colonne_gauche.str.match(pattern_left) & colonne_droite.str.match(pattern_right)
 
-        pairs = set(zip(s_left[mask], s_right[mask], strict=True))
+        pairs = set(zip(colonne_gauche[mask], colonne_droite[mask], strict=True))
         if len(pairs) > len(best_pairs):
             best_pairs = pairs
             logger.info(
@@ -416,7 +416,7 @@ def _load_insee_pcs_isco_matrix(csv_path: Path, valid_isco4: set[str]) -> pd.Dat
             f"Colonnes INSEE non reconnues dans {csv_path.name} (colonnes={list(raw_df.columns)})."
         )
 
-    out = pd.DataFrame(
+    matrice_pcs_isco_df = pd.DataFrame(
         {
             "code_pcs2020": raw_df[pcs_col].fillna("").astype(str).str.strip().str.upper(),
             "isco_08_4d": (
@@ -433,21 +433,21 @@ def _load_insee_pcs_isco_matrix(csv_path: Path, valid_isco4: set[str]) -> pd.Dat
             ),
         }
     )
-    out = out[
-        out["code_pcs2020"].str.match(RE_PCS2020)
-        & out["isco_08_4d"].str.match(RE_ISCO4)
-        & out["poids"].notna()
-        & (out["poids"] > 0)
+    matrice_pcs_isco_df = matrice_pcs_isco_df[
+        matrice_pcs_isco_df["code_pcs2020"].str.match(RE_PCS2020)
+        & matrice_pcs_isco_df["isco_08_4d"].str.match(RE_ISCO4)
+        & matrice_pcs_isco_df["poids"].notna()
+        & (matrice_pcs_isco_df["poids"] > 0)
     ].copy()
 
     logger.info(
         "Matrice probabiliste INSEE chargée (%s) : %d liens valides | %d PCS-2020 -> %d ISCO-08.",
         csv_path.name,
-        len(out),
-        out["code_pcs2020"].nunique(),
-        out["isco_08_4d"].nunique(),
+        len(matrice_pcs_isco_df),
+        matrice_pcs_isco_df["code_pcs2020"].nunique(),
+        matrice_pcs_isco_df["isco_08_4d"].nunique(),
     )
-    return out
+    return matrice_pcs_isco_df
 
 
 def _build_rome_pcs_candidates(
@@ -485,20 +485,20 @@ def _build_rome_pcs_candidates(
     )
     pcs_scored["weighted_v"] = pcs_scored["poids"] * pcs_scored["v_statique_ilo_2025"]
 
-    pcs_agg = (
+    pcs_agrege_df = (
         pcs_scored.sort_values(["code_pcs2020", "poids"], ascending=[True, False])
         .groupby("code_pcs2020", as_index=False)
         .agg(
-            v_sum=("weighted_v", "sum"),
-            w_sum=("poids", "sum"),
+            somme_scores_ponderes=("weighted_v", "sum"),
+            somme_poids=("poids", "sum"),
             isco_principal=("isco_08_4d", "first"),
             isco_title_principal=("isco_title_en", "first"),
         )
     )
-    pcs_agg["v_statique_pcs"] = pcs_agg["v_sum"] / pcs_agg["w_sum"]
+    pcs_agrege_df["v_statique_pcs"] = pcs_agrege_df["somme_scores_ponderes"] / pcs_agrege_df["somme_poids"]
 
     fap_pcs = pcs_fap_df.merge(
-        pcs_agg[["code_pcs2020", "v_statique_pcs", "isco_principal", "isco_title_principal"]],
+        pcs_agrege_df[["code_pcs2020", "v_statique_pcs", "isco_principal", "isco_title_principal"]],
         on="code_pcs2020",
         how="inner",
     ).assign(code_fap87=lambda d: d["code_fap341"].str[:3])
@@ -506,25 +506,25 @@ def _build_rome_pcs_candidates(
     rome_with_fap87 = rome_fap_df.assign(code_fap87=lambda d: d["code_fap341"].str[:3])
 
     # Priorité FAP-341 exacte
-    cand_341 = rome_with_fap87.merge(
+    candidats_fap341 = rome_with_fap87.merge(
         fap_pcs.drop(columns=["code_fap87"]),
         on="code_fap341",
         how="inner",
     )
-    cand_341["match_level"] = "FAP341"
+    candidats_fap341["match_level"] = "FAP341"
 
     # Repli FAP-87 uniquement pour les ROME sans candidat FAP-341
-    missing_romes = set(rome_fap_df["code_rome"]) - set(cand_341["code_rome"])
+    missing_romes = set(rome_fap_df["code_rome"]) - set(candidats_fap341["code_rome"])
     if missing_romes:
-        cand_87 = rome_with_fap87[rome_with_fap87["code_rome"].isin(missing_romes)].merge(
+        candidats_fap87 = rome_with_fap87[rome_with_fap87["code_rome"].isin(missing_romes)].merge(
             fap_pcs.drop(columns=["code_fap341"]),
             on="code_fap87",
             how="inner",
         )
-        cand_87["match_level"] = "FAP87"
-        all_candidates = pd.concat([cand_341, cand_87], ignore_index=True)
+        candidats_fap87["match_level"] = "FAP87"
+        all_candidates = pd.concat([candidats_fap341, candidats_fap87], ignore_index=True)
     else:
-        all_candidates = cand_341
+        all_candidates = candidats_fap341
 
     all_candidates = all_candidates.drop_duplicates(
         subset=["code_rome", "code_pcs2020"]
@@ -566,17 +566,17 @@ def _resolve_single_rome_candidates(
                 alignement_applique = True
 
     # Médiane robuste aux valeurs extrêmes + sélection du code ISCO le plus proche de la médiane
-    v_median = float(working["v_statique_pcs"].median())
+    score_ilo_median = float(working["v_statique_pcs"].median())
     working = working.assign(
-        _abs_diff=(working["v_statique_pcs"] - v_median).abs()
+        _abs_diff=(working["v_statique_pcs"] - score_ilo_median).abs()
     ).sort_values(["_abs_diff", "code_pcs2020"], ascending=[True, True])
-    rep = working.iloc[0]
+    ligne_representative = working.iloc[0]
 
     return {
-        "code_fap_principal": str(rep["code_fap341"]),
-        "code_isco_08_principal": str(rep["isco_principal"]),
-        "libelle_isco_08_en": str(rep["isco_title_principal"]),
-        "v_statique_ilo_exact": round(v_median, 4),
+        "code_fap_principal": str(ligne_representative["code_fap341"]),
+        "code_isco_08_principal": str(ligne_representative["isco_principal"]),
+        "libelle_isco_08_en": str(ligne_representative["isco_title_principal"]),
+        "v_statique_ilo_exact": round(score_ilo_median, 4),
         "nb_pcs_candidates": int(len(candidates)),
         "nb_pcs_retenues": int(len(working)),
         "ecart_type_pcs": round(float(candidates["v_statique_pcs"].std(ddof=0)), 4),
@@ -597,16 +597,16 @@ def _compute_maison_nlp_by_rome(offers_df: pd.DataFrame) -> pd.DataFrame:
     rows: list[dict[str, object]] = []
     for row in offers_df.itertuples(index=False):
         norm_text = normalize_french_text(f"{row.intitule or ''} {row.description_rgpd or ''}")
-        n_info = _count_pattern_hits(norm_text, COGNITIVE_INFO_PATTERNS)
-        n_terrain = _count_pattern_hits(norm_text, PHYSICAL_FIELD_PATTERNS)
+        nb_indices_cognitifs = _count_pattern_hits(norm_text, COGNITIVE_INFO_PATTERNS)
+        nb_indices_terrain = _count_pattern_hits(norm_text, PHYSICAL_FIELD_PATTERNS)
 
         # Lissage de Laplace (+0.5 / +1.0) : un texte sans mot-clé reste neutre (0.50)
-        ratio_cognitif = (n_info + 0.5) / (n_info + n_terrain + 1.0)
+        ratio_cognitif = (nb_indices_cognitifs + 0.5) / (nb_indices_cognitifs + nb_indices_terrain + 1.0)
         bonus_ia = 0.10 if bool(row.mention_ia_flag) else 0.0
-        v_maison = float(np.clip(0.10 + 0.50 * ratio_cognitif + bonus_ia, 0.0, 1.0))
+        score_ia_maison = float(np.clip(0.10 + 0.50 * ratio_cognitif + bonus_ia, 0.0, 1.0))
 
-        sdss = float(row.sdss_nlp or 0.0)
-        svi_maison = v_maison * (1.0 - ALPHA_SOFT_SHIELD * (sdss / (sdss + 1.0)))
+        score_sdss = float(row.sdss_nlp or 0.0)
+        svi_maison_offre = score_ia_maison * (1.0 - ALPHA_SOFT_SHIELD * (score_sdss / (score_sdss + 1.0)))
 
         rows.append(
             {
@@ -615,15 +615,15 @@ def _compute_maison_nlp_by_rome(offers_df: pd.DataFrame) -> pd.DataFrame:
                 "grand_domaine": row.grand_domaine,
                 "libelle_grand_domaine": row.libelle_grand_domaine,
                 "offre_id": row.offre_id,
-                "sdss_nlp": sdss,
+                "sdss_nlp": score_sdss,
                 "nb_soft_total": float(row.nb_soft_total or 0.0),
                 "nb_hard_total": float(row.nb_hard_total or 0.0),
                 "mention_ia_flag": bool(row.mention_ia_flag),
-                "n_info_nlp": n_info,
-                "n_terrain_nlp": n_terrain,
+                "n_info_nlp": nb_indices_cognitifs,
+                "n_terrain_nlp": nb_indices_terrain,
                 "ratio_cognitif_offre": ratio_cognitif,
-                "v_maison_offre": v_maison,
-                "svi_maison_offre": svi_maison,
+                "v_maison_offre": score_ia_maison,
+                "svi_maison_offre": svi_maison_offre,
             }
         )
 
@@ -682,12 +682,12 @@ def _run_cross_validation(mart_df: pd.DataFrame) -> pd.DataFrame:
         ):
             continue
 
-        rho, p_rho = stats.spearmanr(subset["v_maison_nlp"], subset["v_statique_ilo_metier"])
-        r_val, p_r = stats.pearsonr(subset["v_maison_nlp"], subset["v_statique_ilo_metier"])
+        rho_spearman, p_value_spearman = stats.spearmanr(subset["v_maison_nlp"], subset["v_statique_ilo_metier"])
+        r_pearson, p_value_pearson = stats.pearsonr(subset["v_maison_nlp"], subset["v_statique_ilo_metier"])
 
         for metric_id, metric_name, stat_val, p_val in (
-            (f"VAL_SPEARMAN_MAISON_VS_OIT_{suffix}", "Spearman (rho)", rho, p_rho),
-            (f"VAL_PEARSON_MAISON_VS_OIT_{suffix}", "Pearson (r)", r_val, p_r),
+            (f"VAL_SPEARMAN_MAISON_VS_OIT_{suffix}", "Spearman (rho)", rho_spearman, p_value_spearman),
+            (f"VAL_PEARSON_MAISON_VS_OIT_{suffix}", "Pearson (r)", r_pearson, p_value_pearson),
         ):
             significant = bool(p_val < ALPHA_SIGNIFICANCE and stat_val > 0)
             tests_rows.append(
@@ -711,13 +711,13 @@ def _run_cross_validation(mart_df: pd.DataFrame) -> pd.DataFrame:
 def run_metiers_ia_scores(force_refresh: bool = False) -> dict[str, str]:
     """Exécute le pipeline Option C complet et écrit les résultats en Parquet sur OVH S3."""
     settings = get_settings()
-    con = create_s3_duckdb_connection()
+    connexion_duckdb = create_s3_duckdb_connection()
 
     try:
-        ilo_occ_df = con.execute(
+        ilo_occ_df = connexion_duckdb.execute(
             f"SELECT * FROM read_parquet('{settings.s3_uri('bronze/ilo_genai/ilo_2025_isco08.parquet')}')"
         ).fetchdf()
-        ilo_dom_df = con.execute(
+        ilo_dom_df = connexion_duckdb.execute(
             f"SELECT grand_domaine, v_statique_ilo AS v_statique_domaine FROM read_parquet('{settings.s3_uri('silver/ref_ilo_rome_exposure.parquet')}')"
         ).fetchdf()
 
@@ -726,7 +726,7 @@ def run_metiers_ia_scores(force_refresh: bool = False) -> dict[str, str]:
 
         # 2. Chargement de nos 2 250 vraies offres (intitule + description RGPD + SDSS NLP)
         logger.info("Chargement des descriptions RGPD & métriques NLP depuis OVH S3...")
-        offers_df = con.execute(
+        offers_df = connexion_duckdb.execute(
             f"""
             SELECT
                 n.offre_id,
@@ -762,12 +762,14 @@ def run_metiers_ia_scores(force_refresh: bool = False) -> dict[str, str]:
         # 4. Résolution officielle corrigée (médiane + alignement qualification par libellé ROME)
         resolved_rows: list[dict[str, object]] = []
         now_iso = datetime.now(UTC).isoformat()
-        for code_rome, grp in rome_candidates_df.groupby("code_rome"):
-            rec = _resolve_single_rome_candidates(grp, libelle_rome=labels_by_rome.get(str(code_rome)))
-            rec["code_rome"] = str(code_rome)
-            rec["_crosswalk_source"] = "DARES_FAP2021_INSEE_PCS2020_ILO2025_MEDIAN_ALIGNED"
-            rec["_computed_at_utc"] = now_iso
-            resolved_rows.append(rec)
+        for code_rome, candidats_du_rome in rome_candidates_df.groupby("code_rome"):
+            resultat_rome = _resolve_single_rome_candidates(
+                candidats_du_rome, libelle_rome=labels_by_rome.get(str(code_rome))
+            )
+            resultat_rome["code_rome"] = str(code_rome)
+            resultat_rome["_crosswalk_source"] = "DARES_FAP2021_INSEE_PCS2020_ILO2025_MEDIAN_ALIGNED"
+            resultat_rome["_computed_at_utc"] = now_iso
+            resolved_rows.append(resultat_rome)
 
         rome_exact_df = pd.DataFrame(resolved_rows).sort_values("code_rome").reset_index(drop=True)
 
@@ -830,11 +832,11 @@ def run_metiers_ia_scores(force_refresh: bool = False) -> dict[str, str]:
             "gold_mart_metiers": settings.s3_uri("gold/mart_metiers_ia_scores.parquet"),
             "gold_validation_maison": settings.s3_uri("gold/validation_modele_maison.parquet"),
         }
-        write_dataframe_to_s3_parquet(con, rome_exact_df, uris["silver_rome_exact"])
-        write_dataframe_to_s3_parquet(con, mart_df, uris["gold_mart_metiers"])
-        write_dataframe_to_s3_parquet(con, validation_df, uris["gold_validation_maison"])
+        write_dataframe_to_s3_parquet(connexion_duckdb, rome_exact_df, uris["silver_rome_exact"])
+        write_dataframe_to_s3_parquet(connexion_duckdb, mart_df, uris["gold_mart_metiers"])
+        write_dataframe_to_s3_parquet(connexion_duckdb, validation_df, uris["gold_validation_maison"])
     finally:
-        con.close()
+        connexion_duckdb.close()
 
     n_aligned = int(mart_df["alignement_qualif_applique"].fillna(False).sum())
     n_exact_jobs = int((mart_df["source_mapping"] == "DARES_INSEE_OIT_EXACT").sum())

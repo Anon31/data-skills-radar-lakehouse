@@ -131,7 +131,7 @@ def _skill_id(category: str, label: str) -> str:
 def run_nlp_pipeline() -> dict[str, str]:
     """Exécute l'extraction NLP sur toutes les offres Silver et génère les sorties S3."""
     settings = get_settings()
-    con = create_s3_duckdb_connection()
+    connexion_duckdb = create_s3_duckdb_connection()
 
     stg_uri = settings.s3_uri("silver/stg_ft_offres.parquet")
     fact_uri = settings.s3_uri("gold/fact_offres_emploi.parquet")
@@ -139,7 +139,7 @@ def run_nlp_pipeline() -> dict[str, str]:
 
     logger.info("🧠 Chargement des offres Silver RGPD + scores OIT 2025 depuis OVH S3...")
     try:
-        offers_df = con.execute(
+        offers_df = connexion_duckdb.execute(
             f"""
             SELECT
                 s.offre_id,
@@ -176,13 +176,13 @@ def run_nlp_pipeline() -> dict[str, str]:
             ai_found = _extract_matches(full_text, COMPILED_AI)
 
             # Fusion hybride : combine les comptages structurés API + extraction NLP texte
-            n_soft = max(int(row.nb_soft_skills_api or 0), len(soft_found))
-            n_hard = max(int(row.nb_hard_skills_api or 0), len(hard_found))
-            sdss_nlp = round(n_soft / max(1, n_hard), 4)
+            nb_soft_skills = max(int(row.nb_soft_skills_api or 0), len(soft_found))
+            nb_hard_skills = max(int(row.nb_hard_skills_api or 0), len(hard_found))
+            sdss_nlp = round(nb_soft_skills / max(1, nb_hard_skills), 4)
 
-            v_statique = float(row.v_statique_ilo_rome or 0.0)
-            svi_dyn = round(
-                v_statique * (1.0 - ALPHA_SOFT_SHIELD * (sdss_nlp / (sdss_nlp + 1.0))),
+            exposition_ilo_statique = float(row.v_statique_ilo_rome or 0.0)
+            svi_dynamique = round(
+                exposition_ilo_statique * (1.0 - ALPHA_SOFT_SHIELD * (sdss_nlp / (sdss_nlp + 1.0))),
                 4,
             )
 
@@ -200,23 +200,23 @@ def run_nlp_pipeline() -> dict[str, str]:
                     "nb_soft_skills_nlp": len(soft_found),
                     "nb_hard_skills_nlp": len(hard_found),
                     "nb_ai_signals_nlp": len(ai_found),
-                    "nb_soft_total": n_soft,
-                    "nb_hard_total": n_hard,
+                    "nb_soft_total": nb_soft_skills,
+                    "nb_hard_total": nb_hard_skills,
                     "sdss_nlp": sdss_nlp,
                     "mention_ia_flag": len(ai_found) > 0,
-                    "v_statique_ilo_rome": v_statique,
-                    "svi_dynamique_offre": svi_dyn,
+                    "v_statique_ilo_rome": exposition_ilo_statique,
+                    "svi_dynamique_offre": svi_dynamique,
                 }
             )
 
-            dom = str(row.grand_domaine or "INCONNU")
-            dom_lbl = str(row.libelle_grand_domaine or "Inconnu")
-            for s in soft_found:
-                skill_counter[(dom, dom_lbl, "SOFT", s)] += 1
-            for h in hard_found:
-                skill_counter[(dom, dom_lbl, "HARD", h)] += 1
-            for a in ai_found:
-                skill_counter[(dom, dom_lbl, "AI", a)] += 1
+            code_domaine = str(row.grand_domaine or "INCONNU")
+            libelle_domaine = str(row.libelle_grand_domaine or "Inconnu")
+            for soft_skill in soft_found:
+                skill_counter[(code_domaine, libelle_domaine, "SOFT", soft_skill)] += 1
+            for hard_skill in hard_found:
+                skill_counter[(code_domaine, libelle_domaine, "HARD", hard_skill)] += 1
+            for signal_ia in ai_found:
+                skill_counter[(code_domaine, libelle_domaine, "AI", signal_ia)] += 1
 
         nlp_df = pd.DataFrame(enriched_rows)
 
@@ -224,15 +224,15 @@ def run_nlp_pipeline() -> dict[str, str]:
         domain_totals = nlp_df.groupby("grand_domaine")["offre_id"].count().to_dict()
         skills_rows = [
             {
-                "competence_id": _skill_id(cat, label),
-                "grand_domaine": dom,
-                "libelle_grand_domaine": dom_lbl,
-                "categorie_competence": cat,
+                "competence_id": _skill_id(categorie_competence, label),
+                "grand_domaine": code_domaine,
+                "libelle_grand_domaine": libelle_domaine,
+                "categorie_competence": categorie_competence,
                 "libelle_competence": label,
                 "nb_offres_mentionnant": count,
-                "taux_presence_domaine_pct": round(100.0 * count / max(1, domain_totals.get(dom, 1)), 2),
+                "taux_presence_domaine_pct": round(100.0 * count / max(1, domain_totals.get(code_domaine, 1)), 2),
             }
-            for (dom, dom_lbl, cat, label), count in skill_counter.items()
+            for (code_domaine, libelle_domaine, categorie_competence, label), count in skill_counter.items()
         ]
         top_skills_df = (
             pd.DataFrame(skills_rows)
@@ -244,10 +244,10 @@ def run_nlp_pipeline() -> dict[str, str]:
             "silver_nlp": settings.s3_uri("silver/nlp_offres_skills.parquet"),
             "gold_top_competences": settings.s3_uri("gold/mart_top_competences.parquet"),
         }
-        write_dataframe_to_s3_parquet(con, nlp_df, uris["silver_nlp"])
-        write_dataframe_to_s3_parquet(con, top_skills_df, uris["gold_top_competences"])
+        write_dataframe_to_s3_parquet(connexion_duckdb, nlp_df, uris["silver_nlp"])
+        write_dataframe_to_s3_parquet(connexion_duckdb, top_skills_df, uris["gold_top_competences"])
     finally:
-        con.close()
+        connexion_duckdb.close()
 
     pct_with_soft = 100.0 * (nlp_df["nb_soft_skills_nlp"] > 0).mean()
     pct_with_hard = 100.0 * (nlp_df["nb_hard_skills_nlp"] > 0).mean()

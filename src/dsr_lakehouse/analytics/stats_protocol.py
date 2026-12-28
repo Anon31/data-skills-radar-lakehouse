@@ -85,7 +85,7 @@ def _run_normality_tests(
     results: list[dict[str, object]] = []
 
     yoy_series = matrix_df["delta_effectifs_yoy_pct"].dropna()
-    stat_sw, p_sw = stats.shapiro(yoy_series)
+    stat_shapiro, p_value_shapiro = stats.shapiro(yoy_series)
     results.append(
         _build_result(
             test_id="NORM_01_SHAPIRO_URSSAF_YOY",
@@ -93,15 +93,15 @@ def _run_normality_tests(
             test_name="Shapiro-Wilk",
             hypothesis_h0="La variation annuelle des effectifs URSSAF (YoY %) suit une loi normale.",
             n_obs=len(yoy_series),
-            statistic=stat_sw,
-            p_value=p_sw,
+            statistic=stat_shapiro,
+            p_value=p_value_shapiro,
             interpretation_reject="Distribution non normale -> recours justifié aux tests non-paramétriques (Spearman / Mann-Whitney / Kruskal-Wallis).",
             interpretation_keep="Distribution compatible avec la normalité.",
         )
     )
 
     sdss_series = nlp_df["sdss_nlp"].dropna()
-    stat_k2, p_k2 = stats.normaltest(sdss_series)
+    stat_dagostino, p_value_dagostino = stats.normaltest(sdss_series)
     results.append(
         _build_result(
             test_id="NORM_02_DAGOSTINO_SDSS",
@@ -109,8 +109,8 @@ def _run_normality_tests(
             test_name="D'Agostino-Pearson (K2)",
             hypothesis_h0="Le score de densité Soft Skills (SDSS NLP) suit une loi normale.",
             n_obs=len(sdss_series),
-            statistic=stat_k2,
-            p_value=p_k2,
+            statistic=stat_dagostino,
+            p_value=p_value_dagostino,
             interpretation_reject="SDSS asymétrique (non normal) -> médiane et tests non-paramétriques privilégiés.",
             interpretation_keep="SDSS compatible avec la normalité.",
         )
@@ -137,7 +137,9 @@ def _run_correlation_tests(matrix_df: pd.DataFrame) -> list[dict[str, object]]:
 
     # H1a : Exposition OIT 2025 vs Évolution annuelle effectifs URSSAF (364 cellules Région x NA28i)
     valid_xy = matrix_df.dropna(subset=["svi_dynamique", "delta_effectifs_yoy_pct"])
-    rho_svi, p_svi = stats.spearmanr(valid_xy["svi_dynamique"], valid_xy["delta_effectifs_yoy_pct"])
+    rho_svi_effectifs, p_value_svi_effectifs = stats.spearmanr(
+        valid_xy["svi_dynamique"], valid_xy["delta_effectifs_yoy_pct"]
+    )
     results.append(
         _build_result(
             test_id="CORR_01_SPEARMAN_SVI_YOY",
@@ -145,16 +147,18 @@ def _run_correlation_tests(matrix_df: pd.DataFrame) -> list[dict[str, object]]:
             test_name="Spearman (rho)",
             hypothesis_h0="Aucune corrélation monotone entre SVI dynamique et variation annuelle d'effectifs URSSAF.",
             n_obs=len(valid_xy),
-            statistic=rho_svi,
-            p_value=p_svi,
-            interpretation_reject=f"Corrélation monotone significative détectée (rho={rho_svi:+.3f}) entre SVI dynamique et croissance de l'emploi.",
-            interpretation_keep=f"Pas de corrélation monotone globale significative (rho={rho_svi:+.3f}) : l'impact est hétérogène selon les secteurs.",
+            statistic=rho_svi_effectifs,
+            p_value=p_value_svi_effectifs,
+            interpretation_reject=f"Corrélation monotone significative détectée (rho={rho_svi_effectifs:+.3f}) entre SVI dynamique et croissance de l'emploi.",
+            interpretation_keep=f"Pas de corrélation monotone globale significative (rho={rho_svi_effectifs:+.3f}) : l'impact est hétérogène selon les secteurs.",
         )
     )
 
     # H1b : Exposition OIT 2025 vs Évolution du salaire moyen (SMPT YoY)
     valid_smpt = matrix_df.dropna(subset=["v_statique_ilo", "delta_smpt_yoy_pct"])
-    rho_smpt, p_smpt = stats.spearmanr(valid_smpt["v_statique_ilo"], valid_smpt["delta_smpt_yoy_pct"])
+    rho_ilo_smpt, p_value_ilo_smpt = stats.spearmanr(
+        valid_smpt["v_statique_ilo"], valid_smpt["delta_smpt_yoy_pct"]
+    )
     results.append(
         _build_result(
             test_id="CORR_02_SPEARMAN_ILO_SMPT",
@@ -162,10 +166,10 @@ def _run_correlation_tests(matrix_df: pd.DataFrame) -> list[dict[str, object]]:
             test_name="Spearman (rho)",
             hypothesis_h0="Aucune corrélation monotone entre exposition IA (OIT 2025) et évolution du SMPT URSSAF.",
             n_obs=len(valid_smpt),
-            statistic=rho_smpt,
-            p_value=p_smpt,
-            interpretation_reject=f"Lien significatif (rho={rho_smpt:+.3f}) entre exposition IA et évolution du salaire moyen par tête.",
-            interpretation_keep=f"Aucune corrélation significative entre exposition IA et évolution du SMPT (rho={rho_smpt:+.3f}).",
+            statistic=rho_ilo_smpt,
+            p_value=p_value_ilo_smpt,
+            interpretation_reject=f"Lien significatif (rho={rho_ilo_smpt:+.3f}) entre exposition IA et évolution du salaire moyen par tête.",
+            interpretation_keep=f"Aucune corrélation significative entre exposition IA et évolution du SMPT (rho={rho_ilo_smpt:+.3f}).",
         )
     )
 
@@ -201,7 +205,7 @@ def _run_group_comparison_tests(
     # Mann-Whitney 1 : SDSS NLP (Offres Haute vs Basse exposition IA OIT)
     high_sdss = nlp_df.loc[nlp_df["v_statique_ilo_rome"] >= v_median_offers, "sdss_nlp"].dropna()
     low_sdss = nlp_df.loc[nlp_df["v_statique_ilo_rome"] < v_median_offers, "sdss_nlp"].dropna()
-    u_sdss, p_u_sdss = stats.mannwhitneyu(high_sdss, low_sdss, alternative="two-sided")
+    stat_u_sdss, p_value_u_sdss = stats.mannwhitneyu(high_sdss, low_sdss, alternative="two-sided")
     results.append(
         _build_result(
             test_id="MWU_01_SDSS_HIGH_VS_LOW_AI",
@@ -209,8 +213,8 @@ def _run_group_comparison_tests(
             test_name="Mann-Whitney U",
             hypothesis_h0="Le SDSS NLP est identique entre les offres fortement et faiblement exposées à l'IA.",
             n_obs=len(high_sdss) + len(low_sdss),
-            statistic=u_sdss,
-            p_value=p_u_sdss,
+            statistic=stat_u_sdss,
+            p_value=p_value_u_sdss,
             interpretation_reject=(
                 f"Différence significative de SDSS : médiane Haute IA = {high_sdss.median():.2f} "
                 f"vs Basse IA = {low_sdss.median():.2f}."
@@ -225,7 +229,7 @@ def _run_group_comparison_tests(
     )
     high_yoy = post_genai.loc[post_genai["v_statique_ilo"] >= v_median_sectors, "delta_effectifs_yoy_pct"]
     low_yoy = post_genai.loc[post_genai["v_statique_ilo"] < v_median_sectors, "delta_effectifs_yoy_pct"]
-    u_yoy, p_u_yoy = stats.mannwhitneyu(high_yoy, low_yoy, alternative="two-sided")
+    stat_u_croissance, p_value_u_croissance = stats.mannwhitneyu(high_yoy, low_yoy, alternative="two-sided")
     results.append(
         _build_result(
             test_id="MWU_02_URSSAF_2023_2026_HIGH_VS_LOW_AI",
@@ -233,8 +237,8 @@ def _run_group_comparison_tests(
             test_name="Mann-Whitney U",
             hypothesis_h0="Sur 2023-2026 (ère GenAI), la croissance URSSAF YoY est identique entre secteurs fortement et faiblement exposés.",
             n_obs=len(high_yoy) + len(low_yoy),
-            statistic=u_yoy,
-            p_value=p_u_yoy,
+            statistic=stat_u_croissance,
+            p_value=p_value_u_croissance,
             interpretation_reject=(
                 f"Divergence économique significative (2023-2026) : médiane Haute IA = {high_yoy.median():+.2f}% "
                 f"vs Basse IA = {low_yoy.median():+.2f}%."
@@ -245,20 +249,20 @@ def _run_group_comparison_tests(
 
     # Kruskal-Wallis 1 : SDSS NLP entre les 14 Grands Domaines ROME
     rome_groups = [
-        grp["sdss_nlp"].dropna().to_numpy()
-        for _, grp in nlp_df.groupby("grand_domaine")
-        if len(grp["sdss_nlp"].dropna()) >= 5
+        groupe_df["sdss_nlp"].dropna().to_numpy()
+        for _, groupe_df in nlp_df.groupby("grand_domaine")
+        if len(groupe_df["sdss_nlp"].dropna()) >= 5
     ]
-    h_rome, p_h_rome = stats.kruskal(*rome_groups)
+    stat_h_rome, p_value_h_rome = stats.kruskal(*rome_groups)
     results.append(
         _build_result(
             test_id="KW_01_SDSS_PAR_DOMAINE_ROME",
             family="COMPARAISON_MULTI_GROUPES",
             test_name="Kruskal-Wallis H",
             hypothesis_h0="La distribution du SDSS NLP est identique dans les 14 grands domaines ROME.",
-            n_obs=sum(len(g) for g in rome_groups),
-            statistic=h_rome,
-            p_value=p_h_rome,
+            n_obs=sum(len(valeurs_groupe) for valeurs_groupe in rome_groups),
+            statistic=stat_h_rome,
+            p_value=p_value_h_rome,
             interpretation_reject="Forte hétérogénéité significative du Bouclier Soft Skills (SDSS) entre les 14 domaines ROME.",
             interpretation_keep="Distribution homogène du SDSS entre domaines ROME.",
         )
@@ -266,20 +270,20 @@ def _run_group_comparison_tests(
 
     # Kruskal-Wallis 2 : Croissance URSSAF YoY entre les 13 Régions métropolitaines
     reg_groups = [
-        grp["delta_effectifs_yoy_pct"].dropna().to_numpy()
-        for _, grp in matrix_df.groupby("code_region")
-        if len(grp["delta_effectifs_yoy_pct"].dropna()) >= 5
+        groupe_df["delta_effectifs_yoy_pct"].dropna().to_numpy()
+        for _, groupe_df in matrix_df.groupby("code_region")
+        if len(groupe_df["delta_effectifs_yoy_pct"].dropna()) >= 5
     ]
-    h_reg, p_h_reg = stats.kruskal(*reg_groups)
+    stat_h_regions, p_value_h_regions = stats.kruskal(*reg_groups)
     results.append(
         _build_result(
             test_id="KW_02_URSSAF_YOY_PAR_REGION",
             family="COMPARAISON_MULTI_GROUPES",
             test_name="Kruskal-Wallis H",
             hypothesis_h0="La variation annuelle d'effectifs URSSAF est homogène entre les 13 régions métropolitaines.",
-            n_obs=sum(len(g) for g in reg_groups),
-            statistic=h_reg,
-            p_value=p_h_reg,
+            n_obs=sum(len(valeurs_groupe) for valeurs_groupe in reg_groups),
+            statistic=stat_h_regions,
+            p_value=p_value_h_regions,
             interpretation_reject="Disparités régionales statistiquement significatives sur la dynamique de l'emploi salarié.",
             interpretation_keep="Dynamique sectorielle relativement homogène entre les 13 régions sur le dernier trimestre.",
         )
@@ -319,22 +323,22 @@ def _run_chi2_tests(
 def run_stats_protocol() -> dict[str, str]:
     """Assemble la matrice enrichie, calcule les scores régionaux pondérés et exécute SciPy."""
     settings = get_settings()
-    con = create_s3_duckdb_connection()
+    connexion_duckdb = create_s3_duckdb_connection()
 
     try:
-        nlp_df = con.execute(
+        nlp_df = connexion_duckdb.execute(
             f"SELECT * FROM read_parquet('{settings.s3_uri('silver/nlp_offres_skills.parquet')}')"
         ).fetchdf()
-        ilo_na28i_df = con.execute(
+        ilo_na28i_df = connexion_duckdb.execute(
             f"SELECT * FROM read_parquet('{settings.s3_uri('silver/ref_ilo_na28i_exposure.parquet')}')"
         ).fetchdf()
-        matrix_base_df = con.execute(
+        matrix_base_df = connexion_duckdb.execute(
             f"SELECT * FROM read_parquet('{settings.s3_uri('gold/naf_ai_matrix.parquet')}')"
         ).fetchdf()
-        reg_base_df = con.execute(
+        reg_base_df = connexion_duckdb.execute(
             f"SELECT * FROM read_parquet('{settings.s3_uri('gold/regional_employment.parquet')}')"
         ).fetchdf()
-        urssaf_hist_df = con.execute(
+        urssaf_hist_df = connexion_duckdb.execute(
             f"""
             SELECT u.code_region, u.code_na28i, u.annee, u.trimestre, u.delta_effectifs_yoy_pct, ilo.v_statique_ilo
             FROM read_parquet('{settings.s3_uri('gold/fact_urssaf_regional.parquet')}') AS u
@@ -345,17 +349,19 @@ def run_stats_protocol() -> dict[str, str]:
         ).fetchdf()
 
         # Agrégation NLP au grain Région x NA28i (hors intérim) + repli national secteur si peu d'offres locales
-        ft_valid = nlp_df[(nlp_df["est_metropole"]) & (~nlp_df["is_interim"]) & (nlp_df["code_na28i"].notna())]
-        nlp_reg_sec = (
-            ft_valid.groupby(["code_region", "code_na28i"], as_index=False)
+        offres_metro_valides_df = nlp_df[
+            (nlp_df["est_metropole"]) & (~nlp_df["is_interim"]) & (nlp_df["code_na28i"].notna())
+        ]
+        nlp_par_region_secteur_df = (
+            offres_metro_valides_df.groupby(["code_region", "code_na28i"], as_index=False)
             .agg(
                 nb_offres_nlp=("offre_id", "count"),
                 sdss_nlp_local=("sdss_nlp", "mean"),
                 taux_mention_ia_local_pct=("mention_ia_flag", lambda s: round(100.0 * s.mean(), 2)),
             )
         )
-        nlp_nat_sec = (
-            ft_valid.groupby("code_na28i", as_index=False)
+        nlp_par_secteur_national_df = (
+            offres_metro_valides_df.groupby("code_na28i", as_index=False)
             .agg(
                 sdss_nlp_national=("sdss_nlp", "mean"),
                 taux_mention_ia_nat_pct=("mention_ia_flag", lambda s: round(100.0 * s.mean(), 2)),
@@ -369,8 +375,8 @@ def run_stats_protocol() -> dict[str, str]:
                 on="code_na28i",
                 how="left",
             )
-            .merge(nlp_reg_sec, on=["code_region", "code_na28i"], how="left")
-            .merge(nlp_nat_sec, on="code_na28i", how="left")
+            .merge(nlp_par_region_secteur_df, on=["code_region", "code_na28i"], how="left")
+            .merge(nlp_par_secteur_national_df, on="code_na28i", how="left")
         )
 
         global_sdss_mean = float(nlp_df["sdss_nlp"].mean())
@@ -468,11 +474,11 @@ def run_stats_protocol() -> dict[str, str]:
             "gold_regional_ai": settings.s3_uri("gold/regional_ai_scores.parquet"),
             "gold_stats_results": settings.s3_uri("gold/stats_protocol_results.parquet"),
         }
-        write_dataframe_to_s3_parquet(con, matrix_df, uris["gold_matrix_scored"])
-        write_dataframe_to_s3_parquet(con, regional_final_df, uris["gold_regional_ai"])
-        write_dataframe_to_s3_parquet(con, stats_df, uris["gold_stats_results"])
+        write_dataframe_to_s3_parquet(connexion_duckdb, matrix_df, uris["gold_matrix_scored"])
+        write_dataframe_to_s3_parquet(connexion_duckdb, regional_final_df, uris["gold_regional_ai"])
+        write_dataframe_to_s3_parquet(connexion_duckdb, stats_df, uris["gold_stats_results"])
     finally:
-        con.close()
+        connexion_duckdb.close()
 
     logger.info("🎯 Répartition des 4 Quadrants (364 cellules Région x NA28i) :\n%s", matrix_df["quadrant_ia"].value_counts().to_string())
     logger.info(

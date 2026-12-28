@@ -31,21 +31,21 @@ logger = get_logger(__name__)
 CONSUMER_GROUP_ID = "dsr-bronze-archiver"
 
 
-def _decode_kafka_message(msg: Message) -> dict[str, Any] | None:
+def _decode_kafka_message(message_kafka: Message) -> dict[str, Any] | None:
     """Valide et décode un message Redpanda en dictionnaire Python enrichi des métadonnées Kafka."""
-    if msg.error():
-        if msg.error().code() == KafkaError._PARTITION_EOF:
+    if message_kafka.error():
+        if message_kafka.error().code() == KafkaError._PARTITION_EOF:
             return None
-        raise RuntimeError(f"Erreur Redpanda Consumer : {msg.error()}")
+        raise RuntimeError(f"Erreur Redpanda Consumer : {message_kafka.error()}")
 
-    record: dict[str, Any] = json.loads(msg.value().decode("utf-8"))
-    record["_kafka_partition"] = msg.partition()
-    record["_kafka_offset"] = msg.offset()
+    record: dict[str, Any] = json.loads(message_kafka.value().decode("utf-8"))
+    record["_kafka_partition"] = message_kafka.partition()
+    record["_kafka_offset"] = message_kafka.offset()
     return record
 
 
 def _flush_batch_to_s3(
-    s3: S3Client,
+    client_s3: S3Client,
     consumer: Consumer,
     buffer: list[dict[str, Any]],
     batch_index: int,
@@ -56,11 +56,11 @@ def _flush_batch_to_s3(
 
     now_utc = datetime.now(UTC)
     partition_date = now_utc.strftime("%Y-%m-%d")
-    file_ts = now_utc.strftime("%H%M%S")
+    horodatage_fichier = now_utc.strftime("%H%M%S")
     # Le suffixe `_partNNN` évite tout écrasement si 2 lots de 500 offres sont flushés dans la même seconde
-    s3_key = f"bronze/france_travail/date={partition_date}/ft_offers_{file_ts}_part{batch_index:03d}.jsonl"
+    s3_key = f"bronze/france_travail/date={partition_date}/ft_offers_{horodatage_fichier}_part{batch_index:03d}.jsonl"
 
-    s3.upload_jsonl(s3_key, buffer)
+    client_s3.upload_jsonl(s3_key, buffer)
     # Commit synchrone des offsets : garantit qu'on ne perd aucune donnée en cas de crash S3
     consumer.commit(asynchronous=False)
 
@@ -76,13 +76,13 @@ def consume_to_bronze(
     """Vide les messages en attente du topic `raw.job.offers` vers OVH S3 `bronze/france_travail/`."""
     settings = get_settings()
     topic = settings.redpanda_topic_offers
-    s3 = S3Client()
+    client_s3 = S3Client()
 
     logger.info(
         "📥 Démarrage Consumer Bronze <- topic='%s' (group='%s' | bucket='%s' | batch_size=%d)",
         topic,
         CONSUMER_GROUP_ID,
-        s3.bucket,
+        client_s3.bucket,
         batch_size,
     )
 
@@ -102,31 +102,31 @@ def consume_to_bronze(
     buffer: list[dict[str, Any]] = []
     total_archived = 0
     batch_index = 0
-    last_msg_ts = time.monotonic()
+    horodatage_dernier_message = time.monotonic()
 
     try:
         while True:
-            msg = consumer.poll(timeout=1.0)
-            if msg is None:
-                if (time.monotonic() - last_msg_ts) >= idle_timeout_seconds:
+            message_kafka = consumer.poll(timeout=1.0)
+            if message_kafka is None:
+                if (time.monotonic() - horodatage_dernier_message) >= idle_timeout_seconds:
                     break
                 continue
 
-            record = _decode_kafka_message(msg)
+            record = _decode_kafka_message(message_kafka)
             if record is None:
                 continue
 
-            last_msg_ts = time.monotonic()
+            horodatage_dernier_message = time.monotonic()
             buffer.append(record)
 
             if len(buffer) >= batch_size:
                 batch_index += 1
-                total_archived += _flush_batch_to_s3(s3, consumer, buffer, batch_index)
+                total_archived += _flush_batch_to_s3(client_s3, consumer, buffer, batch_index)
 
         # Archive les derniers messages restants dans le buffer
         if buffer:
             batch_index += 1
-            total_archived += _flush_batch_to_s3(s3, consumer, buffer, batch_index)
+            total_archived += _flush_batch_to_s3(client_s3, consumer, buffer, batch_index)
     finally:
         consumer.close()
 
@@ -137,7 +137,7 @@ def consume_to_bronze(
             "✅ Archivage Bronze France Travail terminé : %d offres écrites (%d fichiers) dans s3://%s/bronze/france_travail/.",
             total_archived,
             batch_index,
-            s3.bucket,
+            client_s3.bucket,
         )
     return total_archived
 

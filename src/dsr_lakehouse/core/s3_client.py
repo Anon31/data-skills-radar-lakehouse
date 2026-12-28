@@ -82,7 +82,7 @@ class S3Client:
         clean_key = key.lstrip("/")
 
         # Chaque dictionnaire est converti sur une seule ligne (sans indentation) pour respecter JSONL
-        lines = [json.dumps(rec, ensure_ascii=False) for rec in records]
+        lines = [json.dumps(enregistrement, ensure_ascii=False) for enregistrement in records]
         body = ("\n".join(lines) + "\n").encode("utf-8")
 
         self._client.put_object(
@@ -119,4 +119,4 @@ class S3Client:
             MaxKeys=max_keys,
         )
         # Si le préfixe est vide, la clé "Contents" n'existe pas dans la réponse : on renvoie []
-        return [obj["Key"] for obj in response.get("Contents", [])]
+        return [objet_s3["Key"] for objet_s3 in response.get("Contents", [])]
